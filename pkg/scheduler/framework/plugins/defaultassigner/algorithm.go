@@ -104,12 +104,13 @@ func dynamicDivideReplicas(desiredReplicas int32, maxAvailableReplicas []int32) 
 	clusters := make([]cluster, 0, len(maxAvailableReplicas))
 
 	for i, weight := range maxAvailableReplicas {
-		replica := weight * desiredReplicas / weightSum
+		// widen to int64 so that weight*desiredReplicas does not overflow int32
+		replica := int32(int64(weight) * int64(desiredReplicas) / int64(weightSum))
 		res[i] = replica
 		remain -= replica
 		clusters = append(clusters, cluster{
 			index:   i,
-			decimal: math.Abs(float64(weight*desiredReplicas)/float64(weightSum) - float64(replica)),
+			decimal: math.Abs(float64(weight)*float64(desiredReplicas)/float64(weightSum) - float64(replica)),
 		})
 	}
 
