@@ -521,6 +521,24 @@ func TestDynamicDivideReplicas(t *testing.T) {
 			maxAvailableReplicas: []int32{3, 6, 9},
 			want:                 []int32{0, -1, -1},
 		},
+		{
+			name:                 "large replicas do not overflow int32",
+			desiredReplicas:      50000,
+			maxAvailableReplicas: []int32{50000, 50000},
+			want:                 []int32{25000, 25000},
+		},
+		{
+			name:                 "large replicas do not overflow int32 when scaling down",
+			desiredReplicas:      -50000,
+			maxAvailableReplicas: []int32{50000, 50000},
+			want:                 []int32{-25000, -25000},
+		},
+		{
+			name:                 "large replicas with uneven capacity",
+			desiredReplicas:      30000,
+			maxAvailableReplicas: []int32{100000, 20000},
+			want:                 []int32{25000, 5000},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
