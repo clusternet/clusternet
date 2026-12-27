@@ -637,7 +637,19 @@ func (sched *Scheduler) addAllEventHandlers() error {
 			// when a ManagedCluster is deleted,
 			// - Auto populated objects, like Base and Description, will be auto-deleted on next sync/resync of subscribed Subscriptions
 			// - If current dedicated namespace is deleted, then all objects in this namespaces will be pruned.
-			mcls := obj.(*clusterapi.ManagedCluster)
+			mcls, ok := obj.(*clusterapi.ManagedCluster)
+			if !ok {
+				tombstone, ok2 := obj.(cache.DeletedFinalStateUnknown)
+				if !ok2 {
+					utilruntime.HandleError(fmt.Errorf("couldn't get object from tombstone %#v", obj))
+					return
+				}
+				mcls, ok2 = tombstone.Obj.(*clusterapi.ManagedCluster)
+				if !ok2 {
+					utilruntime.HandleError(fmt.Errorf("tombstone contained object that is not a ManagedCluster %#v", obj))
+					return
+				}
+			}
 			enqueueSubscriptionForClusterFunc(nil, mcls)
 		},
 	})

@@ -361,7 +361,10 @@ func refreshingPeers(clientset kubernetes.Interface, selfID, leaseNamespace stri
 
 	_, err := leaseInformer.AddEventHandler(cache.FilteringResourceEventHandler{
 		FilterFunc: func(obj interface{}) bool {
-			lease := obj.(*coordinationapi.Lease)
+			lease, ok := leaseFromObj(obj)
+			if !ok {
+				return false
+			}
 			if strings.HasPrefix(lease.Name, peerLeasePrefix) {
 				if fmt.Sprintf("%s-%s", peerLeasePrefix, selfID) == lease.Name {
 					return false
@@ -392,7 +395,12 @@ func refreshingPeers(clientset kubernetes.Interface, selfID, leaseNamespace stri
 				removePeer(peerDialer, newLease)
 			},
 			DeleteFunc: func(obj interface{}) {
-				removePeer(peerDialer, obj.(*coordinationapi.Lease))
+				lease, ok := leaseFromObj(obj)
+				if !ok {
+					utilruntime.HandleError(fmt.Errorf("unexpected object in the peer Lease delete handler %#v", obj))
+					return
+				}
+				removePeer(peerDialer, lease)
 			},
 		},
 	})
@@ -428,6 +436,16 @@ func addPeer(peerDialer *remotedialer.Server, lease *coordinationapi.Lease) {
 	}
 	peerDialer.AddPeer(url, pi.ID, pi.Token)
 	klog.Infof("successfully add peer %s with url %s", pi.ID, url)
+}
+
+// leaseFromObj returns the Lease of an informer event. When the watch misses a delete, the
+// delete event carries the last known Lease wrapped in a cache.DeletedFinalStateUnknown.
+func leaseFromObj(obj interface{}) (*coordinationapi.Lease, bool) {
+	if tombstone, ok := obj.(cache.DeletedFinalStateUnknown); ok {
+		obj = tombstone.Obj
+	}
+	lease, ok := obj.(*coordinationapi.Lease)
+	return lease, ok
 }
 
 func removePeer(peerDialer *remotedialer.Server, lease *coordinationapi.Lease) {

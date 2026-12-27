@@ -22,7 +22,9 @@ import (
 	"testing"
 
 	coordinationapi "k8s.io/api/coordination/v1"
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/tools/cache"
 	utilpointer "k8s.io/utils/pointer"
 )
 
@@ -96,6 +98,29 @@ func TestGetPeerInfo(t *testing.T) {
 
 			if !reflect.DeepEqual(gotPeerInfo, tt.pi) {
 				t.Errorf("got %#v, but want %#v", gotPeerInfo, tt.pi)
+			}
+		})
+	}
+}
+
+func TestLeaseFromObj(t *testing.T) {
+	lease := &coordinationapi.Lease{ObjectMeta: metav1.ObjectMeta{Name: "peer-a"}}
+	tests := []struct {
+		name   string
+		obj    interface{}
+		want   *coordinationapi.Lease
+		wantOK bool
+	}{
+		{name: "lease", obj: lease, want: lease, wantOK: true},
+		{name: "tombstone", obj: cache.DeletedFinalStateUnknown{Key: "clusternet-system/peer-a", Obj: lease}, want: lease, wantOK: true},
+		{name: "tombstone of another type", obj: cache.DeletedFinalStateUnknown{Key: "x", Obj: &corev1.Pod{}}},
+		{name: "another type", obj: &corev1.Pod{}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, ok := leaseFromObj(tc.obj)
+			if got != tc.want || ok != tc.wantOK {
+				t.Errorf("leaseFromObj() = %v, %v, want %v, %v", got, ok, tc.want, tc.wantOK)
 			}
 		})
 	}
