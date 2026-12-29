@@ -136,14 +136,15 @@ func (t *TargetClusters) MergeOneFeed(b *TargetClusters) {
 			}
 			return
 		}
+		// The feed may already exist with an empty replica list. Expand it to one entry per
+		// binding cluster up front, so that replicas for new clusters appended below line up
+		// with t.BindingClusters no matter in which order b lists its clusters.
+		if len(t.Replicas[feed]) != len(t.BindingClusters) {
+			t.Replicas[feed] = make([]int32, len(t.BindingClusters))
+		}
 		for bi, cluster := range b.BindingClusters {
 			// same cluster , use b binding cluster index get replica, and assign to t replicas
 			if ti, exist := m[cluster]; exist {
-				if len(t.Replicas[feed]) != len(t.BindingClusters) {
-					t.Replicas[feed] = make([]int32, len(t.BindingClusters))
-					t.Replicas[feed][ti] = replicas[bi]
-					continue
-				}
 				t.Replicas[feed][ti] += replicas[bi]
 			} else {
 				// new cluster, add cluster to t binding cluster
